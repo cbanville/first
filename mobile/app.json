@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "SoundMap",
+    "slug": "soundmap",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "soundmap",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1DB954"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.soundmap.app",
+      "infoPlist": {
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "SoundMap pins your music to the places you visit. We only capture your location when Spotify detects a new track.",
+        "NSLocationAlwaysUsageDescription": "SoundMap pins your music to the places you visit. We only capture your location when Spotify detects a new track.",
+        "NSLocationWhenInUseUsageDescription": "SoundMap pins your music to the places you visit. We only capture your location when Spotify detects a new track.",
+        "UIBackgroundModes": ["location", "fetch"]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1DB954"
+      },
+      "package": "com.soundmap.app",
+      "permissions": [
+        "ACCESS_BACKGROUND_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "SoundMap pins your music to the places you visit.",
+          "locationAlwaysPermission": "SoundMap needs background location to capture music while you travel.",
+          "locationWhenInUsePermission": "SoundMap needs location to pin your music to places.",
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ]
+    ]
+  }
+}
