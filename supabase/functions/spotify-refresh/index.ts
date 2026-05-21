@@ -13,7 +13,7 @@ import { refreshAccessToken } from "../_shared/spotify.ts";
 import { mintSupabaseToken, verifySupabaseToken } from "../_shared/jwt.ts";
 import { getSql } from "../_shared/db.ts";
 
-Deno.serve(async (req) => {
+export async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -72,4 +72,6 @@ Deno.serve(async (req) => {
     console.error("spotify-refresh error:", err);
     return jsonResponse({ error: String(err) }, 500);
   }
-});
+}
+
+if (import.meta.main) Deno.serve(handler);

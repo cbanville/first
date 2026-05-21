@@ -14,6 +14,8 @@ mobile/web-build/
 # Supabase local stack
 supabase/.branches/
 supabase/.temp/
+supabase/functions/_vendor/
+supabase/local-gateway.ts
 
 # OS
 .DS_Store

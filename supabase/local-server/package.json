@@ -1,0 +1,14 @@
+{
+  "name": "soundmap-local-server",
+  "version": "1.0.0",
+  "description": "Docker-free local dev gateway for SoundMap (replaces supabase start)",
+  "type": "module",
+  "main": "gateway.mjs",
+  "scripts": {
+    "start": "node gateway.mjs"
+  },
+  "dependencies": {
+    "jose": "^6.2.3",
+    "postgres": "^3.4.9"
+  }
+}
