@@ -8,10 +8,10 @@
 // Request:  (Authorization: Bearer <supabase access token>)
 // Response: { spotifyAccessToken, spotifyExpiresIn,
 //             supabaseAccessToken, supabaseExpiresIn }
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { refreshAccessToken } from "../_shared/spotify.ts";
-import { mintSupabaseToken } from "../_shared/jwt.ts";
+import { mintSupabaseToken, verifySupabaseToken } from "../_shared/jwt.ts";
+import { getSql } from "../_shared/db.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -27,50 +27,39 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Missing Authorization header" }, 401);
     }
 
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
-
-    // Resolve the caller's user id from their Supabase JWT.
-    const { data: claims, error: claimsError } = await admin.auth.getClaims(
-      authHeader.slice(7),
-    );
-    if (claimsError || !claims?.claims?.sub) {
+    const jwtSecret = Deno.env.get("APP_JWT_SECRET")!;
+    let userId: string;
+    try {
+      userId = await verifySupabaseToken(authHeader.slice(7), jwtSecret);
+    } catch {
       return jsonResponse({ error: "Invalid token" }, 401);
     }
-    const userId = claims.claims.sub as string;
 
-    const { data: user, error } = await admin
-      .from("users")
-      .select("refresh_token")
-      .eq("id", userId)
-      .single();
-
-    if (error || !user) {
+    const sql = getSql();
+    const rows = await sql`
+      select refresh_token from private.spotify_tokens where user_id = ${userId}
+    `;
+    if (rows.length === 0) {
       return jsonResponse({ error: "User not found" }, 404);
     }
 
     const clientId = Deno.env.get("SPOTIFY_CLIENT_ID")!;
     const clientSecret = Deno.env.get("SPOTIFY_CLIENT_SECRET")!;
     const tokens = await refreshAccessToken({
-      refreshToken: user.refresh_token,
+      refreshToken: rows[0].refresh_token,
       clientId,
       clientSecret,
     });
 
     // Persist a rotated refresh token if Spotify issued one.
     if (tokens.refresh_token) {
-      await admin
-        .from("users")
-        .update({
-          refresh_token: tokens.refresh_token,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", userId);
+      await sql`
+        update private.spotify_tokens
+        set refresh_token = ${tokens.refresh_token}, updated_at = now()
+        where user_id = ${userId}
+      `;
     }
 
-    const jwtSecret = Deno.env.get("SUPABASE_JWT_SECRET")!;
     const { token, expiresIn } = await mintSupabaseToken(userId, jwtSecret);
 
     return jsonResponse({

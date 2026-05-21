@@ -43,9 +43,9 @@ Honor `Retry-After` on 429 with exponential backoff; batch track lookups via
 
 ### 1.6 Server-side storage compliance ✅ (foundation)
 Storing recently-played joined to GPS is permitted (showing users their own data).
-Implemented: refresh token stored server-side only (RLS hides the column);
-`delete-account` Edge Function for erasure. **Do not** train ML on listening data
-or share with third parties.
+Implemented: refresh token stored in a `private` schema unreachable via the API
+(only Edge Functions read it via direct DB); `delete-account` Edge Function for
+erasure. **Do not** train ML on listening data or share with third parties.
 
 ---
 

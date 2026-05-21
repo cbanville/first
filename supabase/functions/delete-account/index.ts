@@ -1,11 +1,13 @@
 // POST /functions/v1/delete-account
 //
-// GDPR right-to-erasure. Deletes the caller's user row; plays and trips cascade.
-// Runs with the service role so the refresh token and all Spotify-derived data
-// are wiped server-side. Per Spotify Developer Terms, all Spotify-derived data
-// must be removed when the user revokes access / deletes their account.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+// GDPR right-to-erasure. Deletes the caller's user row; plays, trips, and the
+// private Spotify token row all cascade. Per Spotify Developer Terms, all
+// Spotify-derived data must be removed when the user revokes access.
+//
+// Request:  (Authorization: Bearer <supabase access token>)
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import { verifySupabaseToken } from "../_shared/jwt.ts";
+import { getSql } from "../_shared/db.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -21,28 +23,17 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Missing Authorization header" }, 401);
     }
 
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
-
-    const { data: claims, error: claimsError } = await admin.auth.getClaims(
-      authHeader.slice(7),
-    );
-    if (claimsError || !claims?.claims?.sub) {
+    const jwtSecret = Deno.env.get("APP_JWT_SECRET")!;
+    let userId: string;
+    try {
+      userId = await verifySupabaseToken(authHeader.slice(7), jwtSecret);
+    } catch {
       return jsonResponse({ error: "Invalid token" }, 401);
     }
 
-    // ON DELETE CASCADE removes the user's plays and trips.
-    const { error } = await admin
-      .from("users")
-      .delete()
-      .eq("id", claims.claims.sub as string);
-
-    if (error) {
-      console.error("delete-account error:", error);
-      return jsonResponse({ error: "Failed to delete account" }, 500);
-    }
+    // ON DELETE CASCADE removes plays, trips, and private.spotify_tokens.
+    const sql = getSql();
+    await sql`delete from public.users where id = ${userId}`;
 
     return jsonResponse({ deleted: true });
   } catch (err) {

@@ -18,8 +18,10 @@ soundmap/
 
 The backend is **Supabase** (managed Postgres + PostGIS). Spotify OAuth token
 exchange/refresh and GDPR deletion run as **Edge Functions** so the Spotify
-client secret and refresh tokens never reach the device. The app reads/writes
-plays directly via the Supabase client under Row-Level Security.
+client secret and refresh tokens never reach the device. Refresh tokens live in
+a `private` schema that PostgREST never exposes — only Edge Functions (via a
+direct DB connection) can read them. The app reads/writes plays directly via the
+Supabase client under Row-Level Security.
 
 ## Phase 1 — Foundation (current)
 
@@ -70,8 +72,13 @@ Deploy:
 supabase link --project-ref <ref>
 supabase db push
 supabase functions deploy spotify-auth spotify-refresh delete-account
-supabase secrets set SPOTIFY_CLIENT_ID=... SPOTIFY_CLIENT_SECRET=...
+# APP_JWT_SECRET must equal the project JWT secret (Settings -> API -> JWT Secret)
+supabase secrets set SPOTIFY_CLIENT_ID=... SPOTIFY_CLIENT_SECRET=... APP_JWT_SECRET=...
 ```
+
+> Local default keys (URL, anon key, JWT secret) are pre-filled in the `.env`
+> files. Run `supabase status` after `supabase start` to confirm them for your
+> CLI version.
 
 ### Mobile
 
@@ -112,6 +119,6 @@ client under RLS — each user can only see their own rows.
 ## Privacy
 
 - Location is captured **only at the moment of a Spotify play event** — not continuously.
-- Spotify refresh tokens are stored server-side only (RLS hides the column from clients).
+- Spotify refresh tokens live in a `private` schema unreachable via the API; only Edge Functions can read them.
 - All data is deletable via the `delete-account` Edge Function.
 - No ML training on listening data; no third-party sharing (per Spotify Developer Terms).

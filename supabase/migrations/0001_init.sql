@@ -6,24 +6,36 @@
 -- (the JWT sub) against the owning row, so each user can only read/write their
 -- own data. We deliberately do NOT foreign-key to auth.users because identities
 -- originate from Spotify, not Supabase Auth's email/password store.
+--
+-- Secrets: the Spotify refresh token lives in the `private` schema, which is NOT
+-- in the API's exposed schemas (see config.toml) and is not granted to anon /
+-- authenticated. Only the service role (Edge Functions) can read it. We avoid
+-- column-level revokes on a client-readable table because a table-level SELECT
+-- grant overrides them.
 
 -- ── Extensions ───────────────────────────────────────────────────────────────
 create extension if not exists "pgcrypto";   -- gen_random_uuid()
 create extension if not exists postgis;       -- spatial types + DBSCAN clustering
+
+create schema if not exists private;
 
 -- ── Users ────────────────────────────────────────────────────────────────────
 create table if not exists public.users (
   id               uuid primary key default gen_random_uuid(),
   spotify_user_id  text unique not null,
   display_name     text,
-  -- Spotify refresh token, server-side only. Never exposed to clients (RLS blocks
-  -- direct selects of this column; Edge Functions use the service role).
-  refresh_token    text not null,
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
 );
 
 create index if not exists idx_users_spotify_user_id on public.users (spotify_user_id);
+
+-- Spotify refresh tokens — server-side only, never exposed through the API.
+create table if not exists private.spotify_tokens (
+  user_id       uuid primary key references public.users (id) on delete cascade,
+  refresh_token text not null,
+  updated_at    timestamptz not null default now()
+);
 
 -- ── Plays ────────────────────────────────────────────────────────────────────
 -- One row per geo-tagged Spotify play event.
@@ -81,8 +93,7 @@ alter table public.users enable row level security;
 alter table public.plays enable row level security;
 alter table public.trips enable row level security;
 
--- Users: a user may read/update only their own row. The refresh_token column is
--- protected from client reads via a column-level grant below.
+-- Users: a user may read/update only their own row.
 drop policy if exists "users_select_own" on public.users;
 create policy "users_select_own" on public.users
   for select using (auth.uid() = id);
@@ -113,6 +124,14 @@ drop policy if exists "trips_select_own" on public.trips;
 create policy "trips_select_own" on public.trips
   for select using (auth.uid() = user_id);
 
--- Prevent clients from reading the stored Spotify refresh token even via their
--- own users row. Service role (Edge Functions) bypasses RLS and column grants.
-revoke select (refresh_token) on public.users from anon, authenticated;
+-- ── Grants ───────────────────────────────────────────────────────────────────
+-- Public schema: clients (authenticated) get table privileges; RLS scopes rows.
+grant usage on schema public to anon, authenticated;
+grant select, update on public.users to authenticated;
+grant select, insert, update, delete on public.plays to authenticated;
+grant select on public.trips to authenticated;
+
+-- Private schema: only the service role (Edge Functions) may touch tokens.
+-- Not granted to anon/authenticated and not in the API's exposed schemas.
+grant usage on schema private to service_role;
+grant select, insert, update, delete on private.spotify_tokens to service_role;
