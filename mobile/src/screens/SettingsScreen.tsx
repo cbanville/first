@@ -11,8 +11,8 @@ import {
   SafeAreaView,
   Alert,
 } from 'react-native';
-import { clearTokens } from '../services/tokenService';
-import { api } from '../services/api';
+import { clearSession, getSupabaseToken } from '../services/tokenService';
+import { EDGE_FUNCTIONS } from '../constants/spotify';
 
 export default function SettingsScreen() {
   async function handleSignOut() {
@@ -22,8 +22,8 @@ export default function SettingsScreen() {
         text: 'Sign out',
         style: 'destructive',
         onPress: async () => {
-          await clearTokens();
-          // Navigator will react to token absence on next render cycle
+          await clearSession();
+          // Navigator will react to session absence on next render cycle
         },
       },
     ]);
@@ -40,8 +40,13 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              await api.delete('/api/users/me');
-              await clearTokens();
+              const token = await getSupabaseToken();
+              const res = await fetch(EDGE_FUNCTIONS.deleteAccount, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              if (!res.ok) throw new Error('delete failed');
+              await clearSession();
             } catch {
               Alert.alert('Error', 'Could not delete your data. Please try again.');
             }

@@ -1,56 +1,55 @@
 import * as SecureStore from 'expo-secure-store';
 
 const KEYS = {
-  ACCESS_TOKEN: 'soundmap_access_token',
-  REFRESH_TOKEN: 'soundmap_refresh_token',
-  EXPIRES_AT: 'soundmap_token_expires_at',
+  SPOTIFY_ACCESS_TOKEN: 'soundmap_spotify_access_token',
+  SPOTIFY_EXPIRES_AT: 'soundmap_spotify_expires_at',
+  SUPABASE_ACCESS_TOKEN: 'soundmap_supabase_access_token',
+  SUPABASE_EXPIRES_AT: 'soundmap_supabase_expires_at',
   SPOTIFY_USER_ID: 'soundmap_spotify_user_id',
 } as const;
 
-export interface TokenSet {
-  accessToken: string;
-  refreshToken: string;
-  expiresAt: number; // Unix epoch ms
+export interface SessionTokens {
+  spotifyAccessToken: string;
+  spotifyExpiresAt: number; // Unix epoch ms
+  supabaseAccessToken: string;
+  supabaseExpiresAt: number; // Unix epoch ms
 }
 
-export async function saveTokens(tokens: TokenSet): Promise<void> {
+export async function saveSession(tokens: SessionTokens): Promise<void> {
   await Promise.all([
-    SecureStore.setItemAsync(KEYS.ACCESS_TOKEN, tokens.accessToken),
-    SecureStore.setItemAsync(KEYS.REFRESH_TOKEN, tokens.refreshToken),
-    SecureStore.setItemAsync(KEYS.EXPIRES_AT, String(tokens.expiresAt)),
+    SecureStore.setItemAsync(KEYS.SPOTIFY_ACCESS_TOKEN, tokens.spotifyAccessToken),
+    SecureStore.setItemAsync(KEYS.SPOTIFY_EXPIRES_AT, String(tokens.spotifyExpiresAt)),
+    SecureStore.setItemAsync(KEYS.SUPABASE_ACCESS_TOKEN, tokens.supabaseAccessToken),
+    SecureStore.setItemAsync(KEYS.SUPABASE_EXPIRES_AT, String(tokens.supabaseExpiresAt)),
   ]);
 }
 
-export async function getTokens(): Promise<TokenSet | null> {
-  const [accessToken, refreshToken, expiresAtStr] = await Promise.all([
-    SecureStore.getItemAsync(KEYS.ACCESS_TOKEN),
-    SecureStore.getItemAsync(KEYS.REFRESH_TOKEN),
-    SecureStore.getItemAsync(KEYS.EXPIRES_AT),
-  ]);
-
-  if (!accessToken || !refreshToken || !expiresAtStr) return null;
-
-  return {
-    accessToken,
-    refreshToken,
-    expiresAt: Number(expiresAtStr),
-  };
+export async function getSupabaseToken(): Promise<string | null> {
+  return SecureStore.getItemAsync(KEYS.SUPABASE_ACCESS_TOKEN);
 }
 
-export async function clearTokens(): Promise<void> {
-  await Promise.all([
-    SecureStore.deleteItemAsync(KEYS.ACCESS_TOKEN),
-    SecureStore.deleteItemAsync(KEYS.REFRESH_TOKEN),
-    SecureStore.deleteItemAsync(KEYS.EXPIRES_AT),
-    SecureStore.deleteItemAsync(KEYS.SPOTIFY_USER_ID),
-  ]);
+export async function getSpotifyToken(): Promise<string | null> {
+  return SecureStore.getItemAsync(KEYS.SPOTIFY_ACCESS_TOKEN);
 }
 
-export async function isTokenExpired(): Promise<boolean> {
-  const expiresAtStr = await SecureStore.getItemAsync(KEYS.EXPIRES_AT);
-  if (!expiresAtStr) return true;
-  // Consider token expired 60 seconds before actual expiry to avoid edge cases
-  return Date.now() >= Number(expiresAtStr) - 60_000;
+async function isExpired(key: string): Promise<boolean> {
+  const value = await SecureStore.getItemAsync(key);
+  if (!value) return true;
+  // Treat as expired 60s early to avoid edge-of-window failures.
+  return Date.now() >= Number(value) - 60_000;
+}
+
+export function isSupabaseTokenExpired(): Promise<boolean> {
+  return isExpired(KEYS.SUPABASE_EXPIRES_AT);
+}
+
+export function isSpotifyTokenExpired(): Promise<boolean> {
+  return isExpired(KEYS.SPOTIFY_EXPIRES_AT);
+}
+
+export async function hasSession(): Promise<boolean> {
+  const token = await getSupabaseToken();
+  return !!token;
 }
 
 export async function saveSpotifyUserId(userId: string): Promise<void> {
@@ -59,4 +58,8 @@ export async function saveSpotifyUserId(userId: string): Promise<void> {
 
 export async function getSpotifyUserId(): Promise<string | null> {
   return SecureStore.getItemAsync(KEYS.SPOTIFY_USER_ID);
+}
+
+export async function clearSession(): Promise<void> {
+  await Promise.all(Object.values(KEYS).map((k) => SecureStore.deleteItemAsync(k)));
 }

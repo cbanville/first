@@ -4,13 +4,22 @@
 
 SoundMap automatically pins every Spotify track you listen to on the map where you heard it — building a living, interactive musical diary of your travels.
 
+> **Naming note:** The product name is an open decision. The PRD research flags
+> trademark/App Store collision risk for the proposed rename to "Sona"; the code
+> currently uses "SoundMap". See [`PRD-UPDATES.md`](./PRD-UPDATES.md) §Naming.
+
 ## Architecture
 
 ```
 soundmap/
-├── mobile/      # React Native (Expo) — iOS & Android
-└── backend/     # Node.js / Express — API, DB, Spotify integration
+├── mobile/      # React Native (Expo SDK 51) — iOS & Android
+└── supabase/    # Managed Postgres + PostGIS, Auth (RLS), Edge Functions (Deno)
 ```
+
+The backend is **Supabase** (managed Postgres + PostGIS). Spotify OAuth token
+exchange/refresh and GDPR deletion run as **Edge Functions** so the Spotify
+client secret and refresh tokens never reach the device. The app reads/writes
+plays directly via the Supabase client under Row-Level Security.
 
 ## Phase 1 — Foundation (current)
 
@@ -18,21 +27,21 @@ soundmap/
 - [x] Spotify OAuth 2.0 PKCE flow via `expo-auth-session`
 - [x] Secure token storage with `expo-secure-store`
 - [x] Navigation: Splash → Location Permission → Main (Map / Trips / Settings)
-- [x] Express backend with PostgreSQL schema (`users`, `plays`, `trips`)
-- [x] `/api/auth/callback` — PKCE code exchange
-- [x] `/api/auth/refresh` — silent token refresh
-- [x] `/api/plays` — batch ingest + fetch geo-tagged plays
-- [x] `/api/users/me` — profile + GDPR delete
-- [x] `/api/trips` — list + detail skeleton
+- [x] Supabase schema (`users`, `plays`, `trips`) with PostGIS + RLS policies
+- [x] `spotify-auth` Edge Function — PKCE exchange, user upsert, Supabase JWT mint
+- [x] `spotify-refresh` Edge Function — silent Spotify + Supabase token refresh
+- [x] `delete-account` Edge Function — GDPR right-to-erasure
+- [x] Plays read/write via Supabase client (RLS-scoped)
+- [x] Apple Privacy Manifest + 2025 Guideline 5.1.1 permission copy
 
 ## Phases 2–5 (upcoming)
 
 | Phase | Focus |
 |-------|-------|
-| 2 | Background capture: `expo-task-manager` + `expo-background-fetch`, SQLite offline queue |
+| 2 | Background capture: location-event-triggered task + SQLite offline queue. Migrate `expo-background-fetch` → `expo-background-task` (requires SDK 53+). |
 | 3 | Map pins with clustering, bottom sheet track detail, Spotify deep links |
-| 4 | Server-side trip detection (DBSCAN / time+distance), Trip List & Detail screens |
-| 5 | Playlist generation, polish, onboarding, TestFlight / Play Store prep |
+| 4 | Server-side trip detection (PostGIS `ST_ClusterDBSCAN`), Trip List & Detail screens |
+| 5 | Playlist generation via `POST /v1/me/playlists`, polish, store prep |
 
 ---
 
@@ -42,63 +51,67 @@ soundmap/
 
 - Node.js 20+
 - [Expo CLI](https://docs.expo.dev/get-started/installation/)
-- PostgreSQL 14+
+- [Supabase CLI](https://supabase.com/docs/guides/cli)
 - A [Spotify Developer App](https://developer.spotify.com/dashboard)
+
+### Supabase
+
+```bash
+cd supabase
+cp .env.example .env          # fill in Spotify + Supabase secrets (gitignored)
+supabase start                # local Postgres + PostGIS + Studio
+supabase db push              # apply migrations/0001_init.sql
+supabase functions serve --env-file ./.env   # run Edge Functions locally
+```
+
+Deploy:
+
+```bash
+supabase link --project-ref <ref>
+supabase db push
+supabase functions deploy spotify-auth spotify-refresh delete-account
+supabase secrets set SPOTIFY_CLIENT_ID=... SPOTIFY_CLIENT_SECRET=...
+```
 
 ### Mobile
 
 ```bash
 cd mobile
-cp .env.example .env          # fill in your Spotify client ID and API URL
+cp .env.example .env          # fill in Spotify client ID + Supabase URL/anon key
 npm install
 npx expo start
-```
-
-### Backend
-
-```bash
-cd backend
-cp .env.example .env          # fill in DB URL and Spotify credentials
-npm install
-npm run db:migrate            # creates tables
-npm run dev                   # starts on http://localhost:3000
 ```
 
 ### Spotify Developer Dashboard setup
 
 1. Create a new app at https://developer.spotify.com/dashboard
-2. Note the **Client ID** (mobile) and **Client Secret** (backend only)
-3. Add these **Redirect URIs**:
-   - `soundmap://auth` (production)
-   - `exp://localhost:8081/--/auth` (Expo Go local dev)
-4. Enable the required scopes (handled automatically by the app):
-   - `user-read-recently-played`
-   - `user-read-playback-state`
-   - `playlist-modify-public`
-   - `playlist-modify-private`
+2. Note the **Client ID** (mobile + functions) and **Client Secret** (functions only)
+3. Add redirect URIs: `soundmap://auth` and (for Expo Go) `exp://localhost:8081/--/auth`
+4. Scopes used: `user-read-recently-played`, `user-read-playback-state`,
+   `playlist-modify-public`, `playlist-modify-private`
 
-> **Note:** In Development Mode, Spotify limits your app to 25 users. Apply for Extended Quota Mode before launch.
+> **⚠️ Distribution blocker:** Spotify dev mode is now ~5 users (Premium-only)
+> and extended quota requires a registered org with 250k+ MAU. Public App Store
+> distribution is **not** a valid milestone as scoped. See [`PRD-UPDATES.md`](./PRD-UPDATES.md) §Spotify Quota.
 
 ---
 
-## API Reference (Phase 1)
+## Edge Functions
 
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| `POST` | `/api/auth/callback` | Public | Exchange PKCE code for tokens |
-| `POST` | `/api/auth/refresh` | Public | Refresh expired access token |
-| `GET`  | `/api/plays` | Bearer | Fetch geo-tagged plays |
-| `POST` | `/api/plays` | Bearer | Batch ingest plays from queue |
-| `GET`  | `/api/users/me` | Bearer | Current user profile |
-| `DELETE` | `/api/users/me` | Bearer | GDPR data deletion |
-| `GET`  | `/api/trips` | Bearer | List all trips |
-| `GET`  | `/api/trips/:id` | Bearer | Trip detail + top tracks |
+| Function | Auth | Description |
+|----------|------|-------------|
+| `spotify-auth` | anon | Exchange PKCE code → tokens, upsert user, mint Supabase JWT |
+| `spotify-refresh` | Supabase JWT | Refresh Spotify + Supabase tokens server-side |
+| `delete-account` | Supabase JWT | GDPR delete (user + cascade plays/trips) |
+
+Data tables (`plays`, `trips`, `users`) are accessed directly via the Supabase
+client under RLS — each user can only see their own rows.
 
 ---
 
 ## Privacy
 
 - Location is captured **only at the moment of a Spotify play event** — not continuously.
-- Refresh tokens are stored server-side only, never in the mobile client.
-- All data is deletable on request via `DELETE /api/users/me`.
-- See the full privacy policy (in-app, Phase 5).
+- Spotify refresh tokens are stored server-side only (RLS hides the column from clients).
+- All data is deletable via the `delete-account` Edge Function.
+- No ML training on listening data; no third-party sharing (per Spotify Developer Terms).

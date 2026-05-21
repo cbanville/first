@@ -11,8 +11,9 @@ mobile/.expo/
 mobile/dist/
 mobile/web-build/
 
-# Backend build output
-backend/dist/
+# Supabase local stack
+supabase/.branches/
+supabase/.temp/
 
 # OS
 .DS_Store

@@ -1,0 +1,35 @@
+# Supabase local development config.
+# Docs: https://supabase.com/docs/guides/cli/config
+project_id = "soundmap"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+# The mobile app deep-link scheme used by the Spotify PKCE redirect.
+additional_redirect_urls = ["soundmap://auth"]
+
+# Edge Functions read secrets from supabase/.env locally (gitignored) and from
+# `supabase secrets set` in production. JWT verification is disabled because the
+# spotify-auth endpoint is called before the client has a Supabase token.
+[functions.spotify-auth]
+verify_jwt = false
+
+[functions.spotify-refresh]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = false

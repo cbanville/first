@@ -4,7 +4,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 
-import { getTokens, isTokenExpired } from '../services/tokenService';
+import { hasSession } from '../services/tokenService';
+import { ensureFreshSession } from '../services/supabase';
 import type { RootStackParamList, MainTabParamList } from './types';
 
 // Screens
@@ -42,9 +43,13 @@ export default function AppNavigator() {
 
   useEffect(() => {
     async function checkAuth() {
-      const tokens = await getTokens();
-      const expired = await isTokenExpired();
-      setIsAuthenticated(!!tokens && !expired);
+      if (await hasSession()) {
+        // Refresh the minted Supabase/Spotify tokens if they've expired.
+        const ok = await ensureFreshSession();
+        setIsAuthenticated(ok);
+      } else {
+        setIsAuthenticated(false);
+      }
       setIsReady(true);
     }
     checkAuth();

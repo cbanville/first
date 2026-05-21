@@ -19,3 +19,13 @@ export const SPOTIFY_DISCOVERY = {
   authorizationEndpoint: 'https://accounts.spotify.com/authorize',
   tokenEndpoint: 'https://accounts.spotify.com/api/token',
 };
+
+// ── Supabase ──────────────────────────────────────────────────────────────────
+export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+export const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+
+export const EDGE_FUNCTIONS = {
+  spotifyAuth: `${SUPABASE_URL}/functions/v1/spotify-auth`,
+  spotifyRefresh: `${SUPABASE_URL}/functions/v1/spotify-refresh`,
+  deleteAccount: `${SUPABASE_URL}/functions/v1/delete-account`,
+};
