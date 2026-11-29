@@ -327,10 +327,11 @@ def compute_price_distribution(instrument: str | None = None, spot: float | None
         if v:
             by_method[label] = {str(h): options_math.price_distribution(spot, v, h, levels) for h in horizons_days}
     if close is not None and len(close) > 300:
-        lr = np.log(close).diff().dropna()
+        log_close = np.log(close.where(close > 0))  # negative-price days (Apr 2020 WTI) excluded
+        lr = log_close.diff().dropna()
         emp = {}
         for h in horizons_days:
-            hr = (np.log(close).shift(-h) - np.log(close)).dropna()
+            hr = (log_close.shift(-h) - log_close).dropna()
             qs = np.quantile(hr, [0.05, 0.16, 0.25, 0.5, 0.75, 0.84, 0.95])
             row = {"percentiles": {f"p{p}": round(float(spot * math.exp(q)), 4)
                                    for p, q in zip((5, 16, 25, 50, 75, 84, 95), qs)},

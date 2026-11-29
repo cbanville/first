@@ -54,7 +54,9 @@ def bollinger(close: pd.Series, n: int = 20, k: float = 2.0) -> pd.DataFrame:
 
 
 def log_returns(close: pd.Series) -> pd.Series:
-    return np.log(close / close.shift(1)).dropna()
+    # Non-positive prices (WTI settled at -$37.63 on 2020-04-20) have no log; drop those days.
+    ratio = close / close.shift(1)
+    return np.log(ratio.where((close > 0) & (close.shift(1) > 0))).dropna()
 
 
 def realized_vol(close: pd.Series, n: int) -> float | None:
