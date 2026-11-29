@@ -83,7 +83,8 @@ and states explicitly whether and why the agent's view differs from it.
 6. Bull, base and bear scenarios each have a probability, a price range at the horizon, and a trigger; \
 the three probabilities sum to 100%, and the ranges are consistent with the current price and the \
 volatility quoted in the report.
-7. Key support and resistance levels and a single invalidation level for the view are given.
+7. Key support and resistance levels are given, plus the invalidation for the view: a single price \
+level for a directional view, or a lower and an upper level for a neutral or volatility view.
 8. A catalyst calendar lists dated events inside the horizon (for example OPEC+ meetings, EIA \
 releases, FOMC, CPI, payrolls).
 9. The trade expression section either (a) specifies a futures or options structure with legs, strikes, \
