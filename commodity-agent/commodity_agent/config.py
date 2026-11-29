@@ -89,9 +89,11 @@ EIA_WEEKLY_SERIES: dict[str, str] = {
 
 # Sites the agent's web_search / web_fetch may use under the default 'limited' networking.
 # Edit freely, then re-run `python -m commodity_agent setup` to sync the agent.
+# Sites that block Claude's crawler are rejected by the API (400) and can't be listed here;
+# as of Nov 2026 that includes reuters.com, wsj.com, ft.com, marketwatch.com, barrons.com,
+# economist.com and apnews.com.
 NEWS_DOMAINS: list[str] = [
-    "reuters.com", "bloomberg.com", "cnbc.com", "ft.com", "wsj.com", "marketwatch.com",
-    "apnews.com", "barrons.com", "economist.com",
+    "bloomberg.com", "cnbc.com",
     "oilprice.com", "rigzone.com", "spglobal.com", "argusmedia.com", "iea.org", "opec.org",
     "eia.gov", "energy.gov", "bakerhughes.com",
     "kitco.com", "gold.org", "mining.com", "lbma.org.uk",

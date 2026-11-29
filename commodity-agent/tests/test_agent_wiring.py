@@ -33,7 +33,7 @@ def test_agent_definition_shape():
     assert len(config.NEWS_DOMAINS) <= 64
     assert "allowed_domains" not in provision.agent_definition(unrestricted=True)["tools"][0]["configs"][0]
     env = provision._environment_config(False)["networking"]
-    assert "reuters.com" in env["allowed_hosts"] and "*.reuters.com" in env["allowed_hosts"]
+    assert "cnbc.com" in env["allowed_hosts"] and "*.cnbc.com" in env["allowed_hosts"]
 
 
 def test_run_tool_validates_arguments():

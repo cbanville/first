@@ -48,7 +48,7 @@ you measure it, you cannot tell whether a forecasting agent has any skill.
 | `get_eia_petroleum_status` | US crude, Cushing, gasoline and distillate stocks vs 5-year average; production; refinery runs | EIA (free key) |
 | `analyze_option_strategy` | Black-76 / Black-Scholes pricing of any multi-leg structure: debit/credit, max P&L, breakevens, Greeks, probability of profit, expected P&L under the market's view and under the agent's own | computed |
 | `record_forecast` / `get_forecast_track_record` | Forecast journal, hit rates, Brier score, confidence calibration | local `journal/forecasts.jsonl` |
-| `web_search`, `web_fetch` (built in) | News and official releases, limited by default to ~30 reputable financial and energy sites | Anthropic |
+| `web_search`, `web_fetch` (built in) | News and official releases, limited by default to ~25 financial, energy and official sites | Anthropic |
 
 The system prompt (`commodity_agent/prompts.py`) sets out the oil and gold framework: OPEC+, shale,
 sanctions, inventories, curve, cracks, positioning, the dollar; and for gold, real yields, the Fed,

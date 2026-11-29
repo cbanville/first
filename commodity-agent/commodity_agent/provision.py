@@ -76,6 +76,7 @@ def setup(unrestricted: bool = False) -> dict:
         )
         state["environment_id"] = env.id
         state["networking"] = "unrestricted" if unrestricted else "limited"
+        save_state(state)  # persist now so a failed agent create doesn't orphan the environment
         print(f"Created environment {env.id} ({state['networking']} networking)")
     else:
         print(f"Reusing environment {state['environment_id']}")
